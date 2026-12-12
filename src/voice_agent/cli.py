@@ -1,16 +1,19 @@
-"""CLI: voice-agent {check, ask, eval, run, submission-check}."""
+"""CLI: voice-agent {check, ask, eval, run, latency, submission-check}."""
 
 from __future__ import annotations
 
 import argparse
+import glob
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 from .config import PROJECT_ROOT, ConfigError, load_config
 from .evaluation import accuracy, load_cases, run_eval
 from .knowledge import KnowledgeBase
 from .tools import search_knowledge
+from .transcript import latency_metrics
 
 EVAL_PATH = PROJECT_ROOT / "eval" / "questions.json"
 
@@ -121,6 +124,23 @@ def cmd_run(args: argparse.Namespace) -> int:
     return subprocess.call(cmd, env=os.environ.copy())
 
 
+def cmd_latency(args: argparse.Namespace) -> int:
+    """Tính latency trung bình và p90 từ các file transcript JSONL."""
+    paths = [Path(path) for pattern in args.paths for path in glob.glob(pattern)]
+    paths = sorted(set(paths))
+    if not paths:
+        print("Không tìm thấy file transcript.")
+        return 1
+    metrics = latency_metrics(paths)
+    if metrics["count"] == 0:
+        print("Không có record latency. Chưa đo lượt hỏi đáp bằng giọng nói.")
+        return 1
+    print(f"Latency count: {metrics['count']}")
+    print(f"Latency mean: {metrics['mean']:.3f}s")
+    print(f"Latency p90: {metrics['p90']:.3f}s")
+    return 0
+
+
 def submission_checks() -> list[tuple[str, bool, str]]:
     """Checklist tự động trước khi nộp. Trả về (tên, pass?, chi tiết)."""
     checks: list[tuple[str, bool, str]] = []
@@ -196,6 +216,10 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--port", type=int, default=7860)
     run.set_defaults(func=cmd_run)
 
+    latency = sub.add_parser("latency", help="Tính latency trung bình và p90 từ transcript")
+    latency.add_argument("paths", nargs="+", help="File hoặc glob transcript JSONL")
+    latency.set_defaults(func=cmd_latency)
+
     sub.add_parser("submission-check", help="Checklist trước khi nộp bài").set_defaults(
         func=cmd_submission_check
     )
@@ -203,6 +227,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     args = build_parser().parse_args(argv)
     return args.func(args)
 

@@ -11,11 +11,18 @@ Mở:    http://localhost:7860/client
 from __future__ import annotations
 
 import os
+import time
 import uuid
 
 from loguru import logger
 from pipecat.adapters.llm.schemas.tools_schema import ToolsSchema
-from pipecat.frames.frames import LLMRunFrame, TTSSpeakFrame
+from pipecat.frames.frames import (
+    BotStartedSpeakingFrame,
+    Frame,
+    LLMRunFrame,
+    TTSSpeakFrame,
+    UserStoppedSpeakingFrame,
+)
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
 from pipecat.processors.aggregators.llm_context import LLMContext
@@ -23,6 +30,7 @@ from pipecat.processors.aggregators.llm_response_universal import (
     LLMContextAggregatorPair,
     LLMUserAggregatorParams,
 )
+from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from pipecat.runner.types import RunnerArguments
 from pipecat.runner.utils import create_transport
 from pipecat.transports.base_transport import BaseTransport, TransportParams
@@ -35,6 +43,26 @@ from .prompts import build_system_prompt
 from .services import build_llm, build_stt, build_tts, build_vad
 from .tools import SEARCH_KNOWLEDGE, knowledge_tool_schema, make_knowledge_handler
 from .transcript import TranscriptLogger
+
+
+class LatencyProcessor(FrameProcessor):
+    """Ghi độ trễ giữa UserStoppedSpeakingFrame và BotStartedSpeakingFrame ra transcript."""
+
+    def __init__(self, transcript: TranscriptLogger):
+        super().__init__()
+        self._transcript = transcript
+        self._user_stopped_at: float | None = None
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection):
+        await super().process_frame(frame, direction)
+        now = time.monotonic()
+        if isinstance(frame, UserStoppedSpeakingFrame):
+            self._user_stopped_at = now
+        elif isinstance(frame, BotStartedSpeakingFrame) and self._user_stopped_at is not None:
+            latency = round(now - self._user_stopped_at, 3)
+            self._transcript.write("latency", "Bot bắt đầu phát giọng", latency=latency)
+            self._user_stopped_at = None
+        await self.push_frame(frame, direction)
 
 
 async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: AgentConfig):
@@ -65,6 +93,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: A
             user_aggregator,
             llm,
             tts,
+            LatencyProcessor(transcript),
             transport.output(),
             assistant_aggregator,
         ]

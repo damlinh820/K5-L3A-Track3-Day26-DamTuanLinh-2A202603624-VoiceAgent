@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import math
+import statistics
 import time
 from pathlib import Path
 
@@ -35,3 +37,22 @@ class TranscriptLogger:
 
 def read_transcript(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+
+
+def latency_metrics(paths: list[Path]) -> dict[str, float | int]:
+    """Tính latency (count, mean, p90) từ các record latency trong transcript JSONL."""
+    latencies: list[float] = []
+    for path in paths:
+        for record in read_transcript(path):
+            value = record.get("latency")
+            if isinstance(value, (int, float)) and math.isfinite(value) and value >= 0:
+                latencies.append(float(value))
+    if not latencies:
+        return {"count": 0, "mean": 0.0, "p90": 0.0}
+    ordered = sorted(latencies)
+    p90_index = max(0, math.ceil(0.9 * len(ordered)) - 1)
+    return {
+        "count": len(ordered),
+        "mean": statistics.fmean(ordered),
+        "p90": ordered[p90_index],
+    }
