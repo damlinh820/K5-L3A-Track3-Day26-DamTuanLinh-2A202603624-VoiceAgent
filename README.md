@@ -212,3 +212,7 @@ Nộp: link repo (CI xanh) + video demo 1–2 phút (màn hình + tiếng) gồm
 | Bot nói "chưa có thông tin" với câu có trong tài liệu | `voice-agent ask "<câu>"` để xem điểm; hạ `KB_MIN_SCORE` hoặc thêm từ khoá vào heading |
 | Lỗi 401 / 429 | Key sai hoặc hết quota |
 | Cài `onnxruntime` lỗi | Dùng Python 3.11–3.13 |
+
+## Video demo
+
+- Link Google Drive video demo: <https://drive.google.com/drive/folders/1jeCrTBo_37Am40UynvC1pgTRpVKJz5zM?usp=sharing>

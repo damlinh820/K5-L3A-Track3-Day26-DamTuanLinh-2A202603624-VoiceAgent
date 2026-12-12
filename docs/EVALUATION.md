@@ -72,3 +72,7 @@ Dữ liệu lấy từ phiên cấu hình chốt `#2` (`logs/transcript-8de3d1c3
 | Cấu hình chốt `#2` (`VAD=0.8`, `temp=0.2`, `max_tokens=150`) | `8de3d1c3` | 18 | 2.432 | 3.406 |
 
 So với baseline `#0`, cấu hình chốt `#2` giảm latency trung bình `0.464s` (`-16.0%`) và giảm `p90` `1.110s` (`4.516s` → `3.406s`).
+
+## Video demo
+
+- Link Google Drive video demo: <https://drive.google.com/drive/folders/1jeCrTBo_37Am40UynvC1pgTRpVKJz5zM?usp=sharing>
