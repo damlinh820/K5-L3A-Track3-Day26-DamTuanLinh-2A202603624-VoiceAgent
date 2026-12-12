@@ -53,6 +53,14 @@ def test_empty_query_not_found(base_env):
     assert search_knowledge(kb, load_config(base_env), "   ")["found"] is False
 
 
+def test_dorm_synonym_query_is_found(base_env):
+    kb = KnowledgeBase.from_file(ROOT / "knowledge" / "faq.md")
+    cfg = load_config(base_env)
+    result = search_knowledge(kb, cfg, "giá thuê phòng ký túc xá mỗi tháng bao nhiêu")
+    assert result["found"] is True
+    assert result["results"][0]["question"] == "Tiền phòng ký túc xá bao nhiêu một tháng?"
+
+
 def test_project_knowledge_base_is_valid():
     """Knowledge base của học viên phải parse được — chạy cả trên CI."""
     kb = KnowledgeBase.from_file(ROOT / "knowledge" / "faq.md")
